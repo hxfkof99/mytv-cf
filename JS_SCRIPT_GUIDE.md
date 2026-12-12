@@ -511,7 +511,7 @@ return { status: 503, headers: { 'Retry-After': '5' } };
 return { error: 'token 已过期' };
 
 // ⑦ 走代理（清单与切片都走，详见 4.4）
-return { url, proxy: 'socks5://192.168.5.110:1081' };
+return { url, proxy: 'socks5://192.0.2.5:1081' };
 ```
 
 脚本返回的 `headers` 会被合并进线路请求头，并在每次 HLS 刷新 manifest 时自动重套最新值 —— 所以**签名类 header 每次现算就行**，不用自己缓存。
@@ -524,13 +524,13 @@ return { url, proxy: 'socks5://192.168.5.110:1081' };
 
 ```javascript
 // ① 字符串：socks5 / http / https 都行，可带用户名密码，可省略 scheme
-return { url: u, proxy: 'socks5://192.168.5.110:1081', headers: { 'User-Agent': 'okhttp/5.1.6' } };
-return { url: u, proxy: 'http://user:pass@192.168.5.110:8080', headers: { 'User-Agent': 'okhttp/5.1.6' } };
-return { url: u, proxy: '192.168.5.110:1081', headers: { 'User-Agent': 'okhttp/5.1.6' } };   // 无 scheme = socks5
+return { url: u, proxy: 'socks5://192.0.2.5:1081', headers: { 'User-Agent': 'okhttp/5.1.6' } };
+return { url: u, proxy: 'http://user:pass@192.0.2.5:8080', headers: { 'User-Agent': 'okhttp/5.1.6' } };
+return { url: u, proxy: '192.0.2.5:1081', headers: { 'User-Agent': 'okhttp/5.1.6' } };   // 无 scheme = socks5
 
 // ② 单键对象：键名决定类型，值里可以不写 scheme
-return { url: u, proxy: { socks5: '192.168.5.110:1081' }, headers: { 'User-Agent': 'okhttp/5.1.6' } };
-return { url: u, proxy: { http: 'user:pass@192.168.5.110:8080' }, headers: { 'User-Agent': 'okhttp/5.1.6' } };
+return { url: u, proxy: { socks5: '192.0.2.5:1081' }, headers: { 'User-Agent': 'okhttp/5.1.6' } };
+return { url: u, proxy: { http: 'user:pass@192.0.2.5:8080' }, headers: { 'User-Agent': 'okhttp/5.1.6' } };
 ```
 
 `url` 保持干净，不要自己往里拼代理参数。
@@ -562,7 +562,7 @@ return { url: u + '&socks5h=' + ip };                        // 同上，等价
 #### 完整示例：一个 socks5 中转脚本
 
 ```javascript
-// 源地址：js://http://192.168.5.110/proxy.js?ip=192.168.5.5:1081&u=https://cdn.example.com/live.m3u8
+// 源地址：js://http://192.0.2.10/proxy.js?ip=192.0.2.5:1081&u=https://cdn.example.com/live.m3u8
 function main(item) {
     const ip = ku9.getQuery(item.url, 'ip');
     const u = ku9.getQuery(item.url, 'u');
@@ -588,7 +588,7 @@ function main(item) {
 宿主网络函数的末位参数就是代理串，语法与上面播放代理完全一致：
 
 ```javascript
-const proxy = 'socks5://192.168.5.110:1081';
+const proxy = 'socks5://192.0.2.5:1081';
 
 // GET 走代理
 const body = mytv.get('https://api.example.com/list', { 'User-Agent': 'okhttp/5.1.6' }, proxy);
@@ -597,7 +597,7 @@ const body = mytv.get('https://api.example.com/list', { 'User-Agent': 'okhttp/5.
 const ret = mytv.post('https://api.example.com/login',
     { 'Content-Type': 'application/x-www-form-urlencoded' },
     'user=abc&pass=123',
-    'http://user:pass@192.168.5.110:8080');
+    'http://user:pass@192.0.2.5:8080');
 
 // request：第 5 参是 redirect，第 6 参才是代理
 const res = mytv.request('https://api.example.com/a', 'GET', {}, '', true, proxy);
