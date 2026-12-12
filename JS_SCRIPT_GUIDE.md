@@ -412,6 +412,49 @@ var helper    = require('lib/helper');
 - 内置的 `crypto.js` / `jsencrypt.js` 本身是 UMD/CJS，引擎会自动垫成 ESM 的 `default`，`import` 拿到的就是它导出的那个对象，不用写适配。
 - ⚠️ **模块实例不缓存**：每次 `require` / 每次执行都会重新跑一遍模块体。模块里有网络请求或 `setCache` 副作用的话会重复触发 —— 这类逻辑请放到 `main()` 里自己控制。
 
+### 3.10 二进制安全请求 `requestBytes`
+
+| 函数 | 签名 | 返回 |
+|---|---|---|
+| `mytv.requestBytes` | `requestBytes(url, method?, headers?, bodyHex?, redirect?, proxy?)` | `{ furl, code, headers, bodyHex }` |
+
+- 请求体和响应体都用 **hex 字符串**传递：POST 时先把 `bodyHex` 转成原始字节发出，响应字节再转成 `bodyHex` 返回，避免 UTF-8 解码把二进制密文弄坏。
+- `method` 缺省 `GET`；`redirect` 缺省 `true`；`proxy` 是末位参数，语法同 3.1 / 4.4。
+- `bodyHex` 非法（奇数长度 / 非 hex 字符）或请求失败时返回 `code = 0`、`bodyHex = ""`，不抛异常。
+- 适合 tracker / 加密接口：请求体本身就是密文字节，响应也要按字节验签、解密。
+
+```javascript
+const res = mytv.requestBytes('https://tracker.example.com/v1/peer', 'POST', {
+    'Content-Type': 'application/octet-stream',
+    'X-Sign': sign,
+}, cipherHex, false);
+if (res.code === 200 && res.bodyHex) {
+    const plain = decrypt(res.bodyHex);          // 自己按协议解密
+    const ts = res.headers['x-ms-timestamp'];    // 响应头照样拿得到
+}
+```
+
+### 3.11 脚本互调 `callScript`
+
+| 函数 | 签名 | 返回 |
+|---|---|---|
+| `mytv.callScript` | `callScript(scriptUrl, input)` | 被调用脚本 `main(input)` 返回值的 JSON 字符串 |
+
+- 在一个脚本的 `main()` 里**同步调用另一个脚本**的 `main()`。两个脚本各用独立的常驻引擎和专属线程，不会污染调用方的 globalThis。
+- `scriptUrl` 支持完整 `http(s)://`、`js://http://...`、`js://file:///...`、绝对路径，以及相对当前脚本目录的路径（远程按 URL 解析、本地按目录解析）。
+- `input` 可以是 JSON 字符串或 JS 对象；传对象时会先 stringify。
+- 失败统一返回 `{"__error":"..."}`，**不向 JS 抛异常**；调用方务必先判断 `__error` / `error`。
+- 被调用脚本同样按脚本地址（去 query）常驻：源码只下载一次、入口只编译一次；首次调用一个新脚本会同步下载一次源码。
+- 宿主会检测 `A → B → A` 这类调用环，命中直接返回 `__error`，避免两个单线程引擎互等死锁。
+
+```javascript
+const raw = mytv.callScript('https://example.com/scripts/fallback.js', { id: 'cctv1' });
+const r = (typeof raw === 'string') ? JSON.parse(raw) : raw;
+if (r && !r.__error && !r.error && r.url) {
+    return { url: r.url, headers: r.headers };
+}
+```
+
 ---
 
 ## 4. 返回值怎么写
@@ -519,7 +562,7 @@ return { url: u + '&socks5h=' + ip };                        // 同上，等价
 #### 完整示例：一个 socks5 中转脚本
 
 ```javascript
-// 源地址：js://http://192.168.5.100/proxy.js?ip=192.168.5.5:1088&u=https://cdn.example.com/live.m3u8
+// 源地址：js://http://192.168.5.110/proxy.js?ip=192.168.5.5:1081&u=https://cdn.example.com/live.m3u8
 function main(item) {
     const ip = ku9.getQuery(item.url, 'ip');
     const u = ku9.getQuery(item.url, 'u');
@@ -535,6 +578,7 @@ function main(item) {
 #### 注意事项
 
 - 只影响这条 `js://` 线路的播放，普通线路与全局代理行为零变化。
+- 本机回环（本地动态路由 `127.0.0.1/js/play.m3u8`）**永远不走代理**，否则代理自己都连不上。
 - 代理对**清单和切片**都生效，不用自己改写 m3u8 里的地址。
 - SOCKS5 的**用户名密码 OkHttp 不支持**（`socks5://user:pass@ip:port` 里认证会被忽略）；要认证请用 HTTP 代理。
 - `socks5` 与 `socks5h` 在 mytv 里**行为等价**：域名一律交给代理端解析。
@@ -579,6 +623,37 @@ function main(item) {
     };
 }
 ```
+
+### 4.5 本地分片代理与脚本分片提供者
+
+> 这两个本地路由由 App 提供，脚本只负责在 m3u8 里改写分片地址，不需要自己下载 / 转发分片。需要基础版 1.5.9 版本及以上才支持。
+
+| 路由 | 用途 |
+|---|---|
+| `/js/proxy.ts?u=<绝对地址>&ct=<可选类型>` | 透明代理：取上游字节原样回给播放器，保留状态码 / Content-Type / Content-Range；播放器 Range 原样转发 |
+| `/js/segment.ts?u=<绝对地址>&off=<跳过字节数>&tail=<去尾字节数>&ct=<类型>` | 通用分片路由：App 下载原始字节后按 `off/tail` 裁剪，输出可播字节 |
+| `/js/segment.ts?u=<绝对地址>&p=<脚本地址>` | 脚本还原：App 下载原始字节后回调脚本的 `mytvSegmentProvider` |
+
+- **off/tail 裁剪模式**：脚本只给参数，App 不懂格式，直接取 `raw[off : len-tail]`。例如 PNG 封装分片前 90 字节是封装头、尾 16 字节是 CRC + IEND：
+
+```javascript
+out.push('http://127.0.0.1:10481/js/segment.ts?off=90&tail=16&ct=video%2Fmp2t'
+    + '&u=' + encodeURIComponent(absUrl(line, m3u8Url)));
+```
+
+- **脚本还原模式**：分片 URL 带 `p=<脚本地址>` 时，App 调用该脚本注册的 `globalThis.mytvSegmentProvider`：
+
+```javascript
+globalThis.mytvSegmentProvider = function (input) {
+    // input: { url: 分片地址, bodyHex?: App 已下载的原始字节 }
+    // 返回: { bodyHex: 还原后的字节, contentType: 'video/mp2t' }
+    // 失败: { error: '...' }
+};
+```
+
+  `bodyHex` 由 App 并发下载后传入，避免脚本单线程被网络阻塞；旧版 App 只传 `url` 时，脚本可自己用 `mytv.requestBytes` 下载。
+- App 会对本地分片做 LRU 缓存（128 条，超量淘汰最旧 64 条）和在途下载去重；返回的 playlist 里只要含 `/js/segment.ts?` 行，App 还会后台按序预热最多 16 片、并发 4，减少边播边取的卡顿。
+- 普通直连 TS 源不需要这些路由；`/js/proxy.ts` 与 `/js/segment.ts` 只在脚本把分片改写成本地地址时才生效。
 
 ---
 
@@ -968,6 +1043,9 @@ export default _0xabc;
 | 日志 | `console.log` 输出到 Logcat，不在界面显示 |
 | 返回值 | 必须 JSON 可序列化；返回函数 / `undefined` 会被判「脚本返回格式不正确」 |
 | 多脚本并存 | 每个脚本有独立的引擎实例和专属线程（LRU 上限 16），互不阻塞；但同一个脚本被并发调用会排队 |
+| 新增宿主能力 | `mytv.requestBytes` / `mytv.callScript` 与本地 `/js/proxy.ts`、`/js/segment.ts` 需要基础版 1.5.9 版本及以上；旧版本调用会报函数不存在或路由 404 |
+| `callScript` | 是同步调用，首次调用一个新脚本会同步下载一次源码；返回值必须先判断 `__error` / `error` |
+| `requestBytes` | 响应会整段读进内存，只适合 tracker / 签名这类小响应，不要用它拉大正文 |
 
 ### 排查清单
 
