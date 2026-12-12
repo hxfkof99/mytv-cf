@@ -564,8 +564,8 @@ return { url: u + '&socks5h=' + ip };                        // 同上，等价
 ```javascript
 // 源地址：js://http://192.0.2.10/proxy.js?ip=192.0.2.5:1081&u=https://cdn.example.com/live.m3u8
 function main(item) {
-    const ip = ku9.getQuery(item.url, 'ip');
-    const u = ku9.getQuery(item.url, 'u');
+    const ip = mytv.getQuery(item.url, 'ip');
+    const u = mytv.getQuery(item.url, 'u');
     if (!ip || !u) return { error: '缺少 ip 或 u 参数' };
     return {
         url: u,
@@ -613,7 +613,7 @@ const h = JSON.parse(mytv.getHeaders('https://cdn.example.com/a.m3u8', {}, true,
 
 ```javascript
 function main(item) {
-    const proxy = 'socks5://' + ku9.getQuery(item.url, 'ip');
+    const proxy = 'socks5://' + mytv.getQuery(item.url, 'ip');
     const api = mytv.get('https://api.example.com/token', { 'User-Agent': 'okhttp/5.1.6' }, proxy);
     const token = JSON.parse(api).token;
     return {
@@ -818,7 +818,7 @@ CryptoJS.kdf.OpenSSL.execute('password', 256 / 32, 128 / 32, salt);
 ```javascript
 import CryptoJS from 'crypto';
 
-const ku9 = globalThis.ku9;
+const mytv = globalThis.mytv;
 const KEY = CryptoJS.enc.Utf8.parse('0123456789abcdefg123456789abcdef');
 const IV  = CryptoJS.enc.Utf8.parse('abcdef0123456789');
 
@@ -835,12 +835,12 @@ function decrypt(b64) {
 }
 
 export default function main(item) {
-    const cached = ku9.getCache('cfg_v1');
+    const cached = mytv.getCache('cfg_v1');
     if (typeof cached === 'string' && cached.length) {
         try { return JSON.parse(cached)[item.id].url; } catch (e) { /* 缓存坏了走远程 */ }
     }
-    const cfg = JSON.parse(decrypt(ku9.get('https://api.example.com/cfg', {})));
-    ku9.setCache('cfg_v1', JSON.stringify(cfg), 10 * 60 * 1000);
+    const cfg = JSON.parse(decrypt(mytv.get('https://api.example.com/cfg', {})));
+    mytv.setCache('cfg_v1', JSON.stringify(cfg), 10 * 60 * 1000);
     return cfg[item.id].url;
 }
 ```
