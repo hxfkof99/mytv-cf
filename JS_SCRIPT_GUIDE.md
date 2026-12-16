@@ -516,6 +516,8 @@ return { url, proxy: 'socks5://192.0.2.5:1081' };
 
 脚本返回的 `headers` 会被合并进线路请求头，并在每次 HLS 刷新 manifest 时自动重套最新值 —— 所以**签名类 header 每次现算就行**，不用自己缓存。
 
+实时请求的合成优先级是：**脚本 `headers` > M3U 频道级 `httpHeaders` > App 全局视频请求头**（同名时高优先级覆盖低优先级）。`User-Agent` 单独兜底为 App 播放 UA（默认 `okhttp`）。这段合成发生在播放器数据源工厂，`/js/proxy.ts`、`/js/segment.ts` 只是把合成后的请求头透传给上游；后台预热没有播放器请求，只拿脚本 `return` 的 `headers`（没有 UA 时兜底 `mytv/1.0`）。详见 [4.5](#45-本地分片代理与脚本分片提供者)。
+
 ### 4.4 代理（socks5 / HTTP）
 
 播放地址可以走脚本指定的代理。**只对 `js://` 脚本线路生效**，与 App 设置里的全局代理互不影响（全局代理没开也能用；脚本没指定时代理回落到全局设置）。
@@ -626,13 +628,44 @@ function main(item) {
 
 ### 4.5 本地分片代理与脚本分片提供者
 
-> 这两个本地路由由 App 提供，脚本只负责在 m3u8 里改写分片地址，不需要自己下载 / 转发分片。需要基础版 1.5.9 版本及以上才支持。
+> 本地路由由 App 提供（`http://127.0.0.1:10481`），脚本只负责在 m3u8 里改写分片地址，不需要自己下载 / 转发分片。需要基础版 1.5.9 版本及以上才支持。
 
 | 路由 | 用途 |
 |---|---|
-| `/js/proxy.ts?u=<绝对地址>&ct=<可选类型>` | 透明代理：取上游字节原样回给播放器，保留状态码 / Content-Type / Content-Range；播放器 Range 原样转发 |
-| `/js/segment.ts?u=<绝对地址>&off=<跳过字节数>&tail=<去尾字节数>&ct=<类型>` | 通用分片路由：App 下载原始字节后按 `off/tail` 裁剪，输出可播字节 |
-| `/js/segment.ts?u=<绝对地址>&p=<脚本地址>` | 脚本还原：App 下载原始字节后回调脚本的 `mytvSegmentProvider` |
+| `/js/proxy.ts?u=<绝对地址>&ct=<可选类型>` | 普通透传代理：请求头 / 响应头透传，body 用 `InputStream` 包一层边读边发；不裁剪、不缓存、不预热 |
+| `/js/segment.ts?u=<绝对地址>`（无 `p` / `off` / `tail`） | 与 `/js/proxy.ts` 完全同一条流式透传逻辑 |
+| `/js/segment.ts?u=<绝对地址>&off=<跳过字节数>&tail=<去尾字节数>&ct=<类型>` | 整块下载原始字节后按 `off/tail` 裁剪，输出可播字节 |
+| `/js/segment.ts?u=<绝对地址>&p=<脚本地址>` | 整块下载原始字节后回调脚本的 `mytvSegmentProvider` 还原 |
+
+#### 请求头从哪里来
+
+- `/js/proxy.ts` 和无参 `/js/segment.ts`：透传**播放器数据源工厂发出的请求头**（`User-Agent` / `Range` / `Referer` 等），不在代理里重新拼。播放器请求头已完成三层合成：脚本 `return` 的 `headers` > M3U 频道级 `httpHeaders` > App 全局视频请求头；UA 兜底为 App 播放 UA（默认 `okhttp`）。
+- `/js/segment.ts` 带 `p` / `off` / `tail` 的实时请求：同样透传播放器请求头，但**排除 `Range`** —— 分片必须整块下载后再裁剪，带 `Range` 会只拿到部分字节，导致 `off/tail` 错位。
+- `/js/segment.ts` 的后台预热：没有播放器 request，使用脚本 `return` 的 `headers`；没有 UA 时兜底 `Mozilla/5.0 (Linux; Android) mytv/1.0`。
+- 转发前剔除 `Host` 和逐跳头：`Connection` / `Proxy-Connection` / `Content-Length` / `Transfer-Encoding` / `Upgrade` / `TE` / `Trailer`。`Host` 由 OkHttp 按真实上游 URL 重写，否则上游会收到 `127.0.0.1` 而 404/403。其余头（含 `Content-Type`、`Referer`、`Origin`、`User-Agent`）按原样转发，App 不再额外过滤。
+- `ct` 只改写**返回给播放器**的 `Content-Type`，不改变发给上游的请求头。
+
+脚本把鉴权头带到代理的写法：
+
+```javascript
+const ORIGIN = 'https://tvlive.app';
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+         + '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+
+return {
+    m3u8: rewritten,
+    headers: {
+        'Content-Type': 'application/vnd.apple.mpegurl',
+        'User-Agent': UA,
+        'Origin': ORIGIN
+    }
+};
+```
+
+#### 流式透传 vs 整块处理
+
+- `/js/proxy.ts`（以及无参 `/js/segment.ts`）：上游 2xx 时状态码与响应头原样带回，body 边读边发给播放器，不整块进内存；非 2xx 回 502。没有裁剪、LRU、在途去重和预热。
+- `/js/segment.ts` 带 `p` / `off` / `tail` 时：整块下载到 `ByteArray` 再处理，有 LRU 缓存（128 条，超量淘汰最旧 64 条）、在途去重；playlist 里含 `/js/segment.ts?` 行时后台按序预热最多 16 片、并发 4。播放器实时请求和预热共用同一张在途表，同一分片不会重复下载。
 
 - **off/tail 裁剪模式**：脚本只给参数，App 不懂格式，直接取 `raw[off : len-tail]`。例如 PNG 封装分片前 90 字节是封装头、尾 16 字节是 CRC + IEND：
 
@@ -652,8 +685,7 @@ globalThis.mytvSegmentProvider = function (input) {
 ```
 
   `bodyHex` 由 App 并发下载后传入，避免脚本单线程被网络阻塞；旧版 App 只传 `url` 时，脚本可自己用 `mytv.requestBytes` 下载。
-- App 会对本地分片做 LRU 缓存（128 条，超量淘汰最旧 64 条）和在途下载去重；返回的 playlist 里只要含 `/js/segment.ts?` 行，App 还会后台按序预热最多 16 片、并发 4，减少边播边取的卡顿。
-- 普通直连 TS 源不需要这些路由；`/js/proxy.ts` 与 `/js/segment.ts` 只在脚本把分片改写成本地地址时才生效。
+- 普通直连 TS 源不需要这些路由；只有在脚本把分片改写成本地地址时才生效。
 
 ---
 
