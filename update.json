@@ -3,34 +3,34 @@
     {
       "id": "basic",
       "name": "基础版",
-      "version": "1.5.8",
-      "description": "### 基础版 v1.5.8\n- 新增图标上文字下风格一级菜单\n- 新增三个执行动作：「显示菜单（新菜单）」「显示信息面板」「显示底部信息面板+菜单」\n- 新增支持AVS+ / AVS2 编码视频：Media3 硬解，不能硬解手机、模拟器可以用MPV软解\n- 新增 MPV 软解反交错开关\n- 新增「设置 / 界面 - 低性能设备开启预览动画」（纯 32 位设备）\n- 经典列表预览态新增「按『确认』进入全屏播放视频」开关\n- 自定义节目单源新增「更新时间」显示\n- 「设置 / 系统」页底部新增提示：侧载安装后用 adb 执行性能提升，解决操作卡顿问题。\n- 修复几处列表显示闪动问题\n- 修复播放页底部菜单左右移动跳过按钮与焦点漂移\n- 修复「部分节目单获取失败，已使用本地缓存数据」提示仍弹屏的问题（正常降级不再打扰）\n- 引入 Baseline Profile在侧载后由 ART 按热点方法编译\n- 优化经典列表，引入首屏预热\n- 触摸单击 / 长按单点后焦点跟随被点项\n**建议：所有用户更新**",
-      "downloadUrlArm64": "https://gh-proxy.com/https://github.com/hxfkof99/mytv-cf/releases/download/v1.5.8/mytv-android-tv-1.5.8-arm64-v8a-sdk23-original.apk",
-      "downloadUrlArmeabiV7a": "https://gh-proxy.com/https://github.com/hxfkof99/mytv-cf/releases/download/v1.5.8/mytv-android-tv-1.5.8-armeabi-v7a-sdk23-original.apk"
+      "version": "1.5.9",
+      "description": "### 基础版 v1.5.9\n- js脚本新增 mytv.requestBytes()、本地分片代理 /js/proxy.ts 和 /js/segment.ts，详见JS_SCRIPT_GUIDE.md\n- 修复YSP时移回看时间显示和拖动点回走的BUG\n- 优化MPV的so库，APK瘦身减少10几兆\n- 优化默认台标显示，解决txt源的台标匹配问题\n- 优化EPG节目匹配，解决txt源4K 及带分辨率台名的节目单匹配\n- 优化HLS源回看拖动\n**建议：所有用户更新**",
+      "downloadUrlArm64": "https://gh-proxy.com/https://github.com/hxfkof99/mytv-cf/releases/download/v1.5.9/mytv-android-tv-1.5.9-arm64-v8a-sdk23-original.apk",
+      "downloadUrlArmeabiV7a": "https://gh-proxy.com/https://github.com/hxfkof99/mytv-cf/releases/download/v1.5.9/mytv-android-tv-1.5.9-armeabi-v7a-sdk23-original.apk"
     },
     {
       "id": "library",
       "name": "媒体库版",
-      "version": "2.1.8",
-      "description": "### 媒体库版 v2.1.8\n- 详见基础版 v1.5.8的更新说明",
-      "downloadUrlArm64": "https://gh-proxy.com/https://github.com/hxfkof99/mytv-cf/releases/download/v2.1.8/mytv-android-tv-2.1.8-arm64-v8a-sdk23-original.apk",
-      "downloadUrlArmeabiV7a": "https://gh-proxy.com/https://github.com/hxfkof99/mytv-cf/releases/download/v2.1.8/mytv-android-tv-2.1.8-armeabi-v7a-sdk23-original.apk"
+      "version": "2.1.9",
+      "description": "### 媒体库版 v2.1.9\n- 详见基础版 v1.5.9的更新说明",
+      "downloadUrlArm64": "https://gh-proxy.com/https://github.com/hxfkof99/mytv-cf/releases/download/v2.1.9/mytv-android-tv-2.1.9-arm64-v8a-sdk23-original.apk",
+      "downloadUrlArmeabiV7a": "https://gh-proxy.com/https://github.com/hxfkof99/mytv-cf/releases/download/v2.1.9/mytv-android-tv-2.1.9-armeabi-v7a-sdk23-original.apk"
     },
     {
       "id": "asr",
       "name": "语音识别版",
-      "version": "3.1.8",
-      "description": "### 语音识别版 v3.1.8\n- 详见基础版 v1.5.8的更新说明",
-      "downloadUrlArm64": "https://gh-proxy.com/https://github.com/hxfkof99/mytv-cf/releases/download/v3.1.8/mytv-android-tv-3.1.8-arm64-v8a-sdk23-original.apk",
-      "downloadUrlArmeabiV7a": "https://gh-proxy.com/https://github.com/hxfkof99/mytv-cf/releases/download/v3.1.8/mytv-android-tv-3.1.8-armeabi-v7a-sdk23-original.apk"
+      "version": "3.1.9",
+      "description": "### 语音识别版 v3.1.9\n- 详见基础版 v1.5.9的更新说明",
+      "downloadUrlArm64": "https://gh-proxy.com/https://github.com/hxfkof99/mytv-cf/releases/download/v3.1.9/mytv-android-tv-3.1.9-arm64-v8a-sdk23-original.apk",
+      "downloadUrlArmeabiV7a": "https://gh-proxy.com/https://github.com/hxfkof99/mytv-cf/releases/download/v3.1.9/mytv-android-tv-3.1.9-armeabi-v7a-sdk23-original.apk"
     },
     {
       "id": "all",
       "name": "全功能版",
-      "version": "5.1.8",
-      "description": "### 全功能版 v5.1.8\n- 详见基础版 v1.5.8的更新说明\n**建议所有用户更新**",
-      "downloadUrlArm64": "https://gh-proxy.com/https://github.com/hxfkof99/mytv-cf/releases/download/v5.1.8/mytv-android-tv-5.1.8-arm64-v8a-sdk23-original.apk",
-      "downloadUrlArmeabiV7a": "https://gh-proxy.com/https://github.com/hxfkof99/mytv-cf/releases/download/v5.1.8/mytv-android-tv-5.1.8-armeabi-v7a-sdk23-original.apk"
+      "version": "5.1.9",
+      "description": "### 全功能版 v5.1.9\n- 详见基础版 v1.5.9的更新说明\n**建议所有用户更新**",
+      "downloadUrlArm64": "https://gh-proxy.com/https://github.com/hxfkof99/mytv-cf/releases/download/v5.1.9/mytv-android-tv-5.1.9-arm64-v8a-sdk23-original.apk",
+      "downloadUrlArmeabiV7a": "https://gh-proxy.com/https://github.com/hxfkof99/mytv-cf/releases/download/v5.1.9/mytv-android-tv-5.1.9-armeabi-v7a-sdk23-original.apk"
     }
   ]
 }
